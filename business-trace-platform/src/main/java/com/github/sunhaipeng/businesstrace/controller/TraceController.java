@@ -64,4 +64,16 @@ public class TraceController {
         
         return "trace-list";
     }
+
+    @GetMapping("/{traceId}")
+    public String getTraceDetail(@PathVariable String traceId, Model model) {
+        try {
+            model.addAttribute("spans", traceService.getTraceById(traceId));
+        } catch (TraceSearchException e) {
+            model.addAttribute("errorMessage", e.getMessage());
+            model.addAttribute("spans", Collections.emptyList());
+        }
+        model.addAttribute("traceId", traceId);
+        return "trace-detail";
+    }
 }

@@ -94,7 +94,7 @@
                             </thead>
                             <tbody>
                                 <tr th:each="trace : ${traces}" class="trace-row">
-                                    <td th:text="${trace.traceId}"></td>
+                                    <td><a th:href="@{/traces/{id}(id=${trace.traceId})}" th:text="${trace.traceId}"></a></td>
                                     <td th:text="${#temporals.format(trace.startTime, 'yyyy-MM-dd HH:mm:ss')}"></td>
                                     <td th:text="${trace.rootServiceName}"></td>
                                     <td th:text="${trace.rootOperationName}"></td>

@@ -284,8 +284,13 @@ public class TraceService {
             Span span = new Span();
             span.setTraceId(source.path("trace_id").asText());
             span.setSpanId(source.path("span_id").asText());
+            String parentSpanId = source.path("parent_span_id").asText();
+            if (!parentSpanId.isEmpty() && !"null".equalsIgnoreCase(parentSpanId)) {
+                span.setParentSpanId(parentSpanId);
+            }
             span.setServiceName(source.path("service.name").asText());
             span.setMethodName(source.path("name").asText());
+            span.setStatus(source.path("status.code").asText("OK"));
             
             long startTimeNano = source.path("start_time_unix_nano").asLong();
             if (startTimeNano > 0) {
