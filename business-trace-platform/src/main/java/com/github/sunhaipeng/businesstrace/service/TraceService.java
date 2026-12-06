@@ -214,59 +214,104 @@ public class TraceService {
     }
 
     private List<TraceSummary> parseTraceSummaries(JsonNode response) {
-        Map<String, TraceSummary> traceMap = new LinkedHashMap<>();
-        
+        Map<String, List<JsonNode>> spansByTraceId = new LinkedHashMap<>();
+
         JsonNode hits = response.path("hits").path("hits");
         if (!hits.isArray()) {
             return Collections.emptyList();
         }
-        
+
         for (JsonNode hit : hits) {
             JsonNode source = hit.path("_source");
             if (source.isMissingNode()) {
                 continue;
             }
-            
+
             String traceId = source.path("trace_id").asText();
             if (traceId.isEmpty()) {
                 continue;
             }
-            
-            if (!traceMap.containsKey(traceId)) {
-                TraceSummary summary = new TraceSummary();
-                summary.setTraceId(traceId);
-                summary.setRootServiceName(source.path("service.name").asText());
-                summary.setRootOperationName(source.path("name").asText());
-                
-                long startTimeNano = source.path("start_time_unix_nano").asLong();
-                if (startTimeNano > 0) {
-                    summary.setStartTime(Instant.ofEpochMilli(startTimeNano / 1000000));
-                }
-                
-                long duration = source.path("duration").asLong();
-                if (duration > 0) {
-                    summary.setDurationMs(duration / 1000000);
-                }
-                
-                summary.setStatus(source.path("status.code").asText("OK"));
-                summary.setSpanCount(1);
-                
-                // 获取入参、出参、错误信息
-                JsonNode attributes = source.path("attributes");
-                if (attributes.isObject()) {
-                    summary.setRequestParams(getNestedAttributeValue(attributes, "request.params"));
-                    summary.setResponseParams(getNestedAttributeValue(attributes, "response.params"));
-                    summary.setErrorMessage(getNestedAttributeValue(attributes, "error.message"));
-                }
-                
-                traceMap.put(traceId, summary);
-            } else {
-                TraceSummary existing = traceMap.get(traceId);
-                existing.setSpanCount(existing.getSpanCount() + 1);
+
+            List<JsonNode> spans = spansByTraceId.get(traceId);
+            if (spans == null) {
+                spans = new ArrayList<>();
+                spansByTraceId.put(traceId, spans);
+            }
+            spans.add(source);
+        }
+
+        List<TraceSummary> summaries = new ArrayList<>();
+        for (Map.Entry<String, List<JsonNode>> entry : spansByTraceId.entrySet()) {
+            List<JsonNode> spans = entry.getValue();
+            summaries.add(toTraceSummary(entry.getKey(), selectRootSpan(spans), spans.size()));
+        }
+
+        return summaries;
+    }
+
+    /**
+     * 优先选择没有 parent_span_id 的根 span；没有根 span 时回退到开始时间最早的 span。
+     */
+    private JsonNode selectRootSpan(List<JsonNode> spans) {
+        JsonNode rootSpan = null;
+        JsonNode earliestSpan = null;
+        long earliestStart = Long.MAX_VALUE;
+
+        for (JsonNode span : spans) {
+            if (rootSpan == null && isRootSpan(span)) {
+                rootSpan = span;
+            }
+            long start = span.path("start_time_unix_nano").asLong();
+            if (start < earliestStart) {
+                earliestStart = start;
+                earliestSpan = span;
             }
         }
-        
-        return new ArrayList<>(traceMap.values());
+
+        return rootSpan != null ? rootSpan : earliestSpan;
+    }
+
+    private boolean isRootSpan(JsonNode span) {
+        JsonNode parent = span.get("parent_span_id");
+        if (parent == null || parent.isNull()) {
+            return true;
+        }
+        String parentId = parent.asText();
+        return parentId.isEmpty() || "null".equalsIgnoreCase(parentId);
+    }
+
+    private TraceSummary toTraceSummary(String traceId, JsonNode root, int spanCount) {
+        TraceSummary summary = new TraceSummary();
+        summary.setTraceId(traceId);
+        summary.setRootServiceName(root.path("service.name").asText());
+        summary.setRootOperationName(root.path("name").asText());
+
+        long startTimeNano = root.path("start_time_unix_nano").asLong();
+        if (startTimeNano > 0) {
+            summary.setStartTime(Instant.ofEpochMilli(startTimeNano / 1000000));
+        }
+
+        long duration = root.path("duration").asLong();
+        if (duration > 0) {
+            summary.setDurationMs(duration / 1000000);
+        }
+
+        summary.setStatus(mapStatus(root.path("status.code").asText("OK")));
+        summary.setSpanCount(spanCount);
+
+        // 入参、出参、错误信息均取自根 span
+        JsonNode attributes = root.path("attributes");
+        if (attributes.isObject()) {
+            summary.setRequestParams(getNestedAttributeValue(attributes, "request.params"));
+            summary.setResponseParams(getNestedAttributeValue(attributes, "response.params"));
+            summary.setErrorMessage(getNestedAttributeValue(attributes, "error.message"));
+        }
+
+        return summary;
+    }
+
+    private String mapStatus(String statusCode) {
+        return "OK".equals(statusCode) || "0".equals(statusCode) ? "OK" : "ERROR";
     }
 
     private List<Span> parseSpans(JsonNode response) {
