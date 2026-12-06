@@ -65,3 +65,4 @@ replay_pid*
 
 # SDD isolated worktrees
 .worktrees/
+/docs/superpowers/
