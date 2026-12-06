@@ -55,6 +55,8 @@ business.trace.elasticsearch.index=otel-traces
 server.port=8088
 ```
 
+> **关于索引名**：`business.trace.elasticsearch.index` 为可选项，当前 `application.properties` 中并未显式配置该项，Platform 会使用默认值 `otel-traces`（见 `TraceService` 的 `@Value("${business.trace.elasticsearch.index:otel-traces}")`）。若 SDK 使用了自定义索引名，请在此显式配置同名索引；SDK 与 Platform 的索引名必须一致。
+
 ## 功能说明
 
 ### 链路列表
