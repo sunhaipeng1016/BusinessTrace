@@ -37,7 +37,7 @@ public class TraceService {
         
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
         
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
         
@@ -62,15 +62,14 @@ public class TraceService {
     }
 
     public List<TraceSummary> searchTracesByTraceId(String traceId) {
-        Map<String, Object> query = Map.of(
-            "query", Map.of("term", Map.of("trace_id", traceId)),
-            "size", 1000,
-            "sort", List.of(Map.of("start_time_unix_nano", "desc"))
-        );
+        Map<String, Object> query = new LinkedHashMap<>();
+        query.put("query", Collections.singletonMap("term", Collections.singletonMap("trace_id", traceId)));
+        query.put("size", 1000);
+        query.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "desc")));
         
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
         
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
         
@@ -96,13 +95,13 @@ public class TraceService {
 
     public List<Span> getTraceById(String traceId) {
         Map<String, Object> query = new LinkedHashMap<>();
-        query.put("query", Map.of("term", Map.of("trace_id", traceId)));
+        query.put("query", Collections.singletonMap("term", Collections.singletonMap("trace_id", traceId)));
         query.put("size", 1000);
-        query.put("sort", List.of(Map.of("start_time_unix_nano", "asc")));
+        query.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "asc")));
         
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
         
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
         
@@ -129,15 +128,16 @@ public class TraceService {
     public List<String> getServiceNames() {
         Map<String, Object> query = new LinkedHashMap<>();
         query.put("size", 0);
-        query.put("aggs", Map.of(
-            "services", Map.of(
-                "terms", Map.of("field", "service.name.keyword", "size", 100)
-            )
-        ));
+        Map<String, Object> terms = new LinkedHashMap<>();
+        terms.put("field", "service.name.keyword");
+        terms.put("size", 100);
+        Map<String, Object> servicesAgg = new LinkedHashMap<>();
+        servicesAgg.put("terms", terms);
+        query.put("aggs", Collections.singletonMap("services", servicesAgg));
         
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
         
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
         
@@ -176,41 +176,41 @@ public class TraceService {
         List<Map<String, Object>> mustClauses = new ArrayList<>();
         
         if (serviceName != null && !serviceName.isEmpty()) {
-            mustClauses.add(Map.of("term", Map.of("service.name.keyword", serviceName)));
+            mustClauses.add(Collections.singletonMap("term", Collections.singletonMap("service.name.keyword", serviceName)));
         }
         
         if (operationName != null && !operationName.isEmpty()) {
-            mustClauses.add(Map.of("wildcard", Map.of("name.keyword", "*" + operationName + "*")));
+            mustClauses.add(Collections.singletonMap("wildcard", Collections.singletonMap("name.keyword", "*" + operationName + "*")));
         }
         
         if (minDurationMs != null) {
-            mustClauses.add(Map.of("range", Map.of("duration", Map.of("gte", minDurationMs * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("duration", Collections.singletonMap("gte", minDurationMs * 1000000.0))));
         }
         
         if (maxDurationMs != null) {
-            mustClauses.add(Map.of("range", Map.of("duration", Map.of("lte", maxDurationMs * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("duration", Collections.singletonMap("lte", maxDurationMs * 1000000.0))));
         }
         
         if (startTime != null) {
-            mustClauses.add(Map.of("range", Map.of("start_time_unix_nano", Map.of("gte", startTime.toEpochMilli() * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("start_time_unix_nano", Collections.singletonMap("gte", startTime.toEpochMilli() * 1000000.0))));
         }
         
         if (endTime != null) {
-            mustClauses.add(Map.of("range", Map.of("start_time_unix_nano", Map.of("lte", endTime.toEpochMilli() * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("start_time_unix_nano", Collections.singletonMap("lte", endTime.toEpochMilli() * 1000000.0))));
         }
         
         Map<String, Object> query;
         if (mustClauses.isEmpty()) {
-            query = Map.of("match_all", Map.of());
+            query = Collections.singletonMap("match_all", Collections.emptyMap());
         } else {
-            query = Map.of("bool", Map.of("must", mustClauses));
+            query = Collections.singletonMap("bool", Collections.singletonMap("must", mustClauses));
         }
         
-        return Map.of(
-            "query", query,
-            "size", limit,
-            "sort", List.of(Map.of("start_time_unix_nano", "desc"))
-        );
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("query", query);
+        result.put("size", limit);
+        result.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "desc")));
+        return result;
     }
 
     private List<TraceSummary> parseTraceSummaries(JsonNode response) {

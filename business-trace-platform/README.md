@@ -14,7 +14,7 @@
 
 - **Elasticsearch**: 7.x/8.x（需要本地可访问，默认地址 `http://localhost:9200`）
 - 确保 SDK 已配置并写入数据到 Elasticsearch
-- **JDK**: 1.8+（编译目标 Java 9）
+- **JDK**: 1.8+（编译目标 Java 1.8）
 - **Maven**: 3.x
 
 ## 快速开始
@@ -80,7 +80,7 @@ server.port=8088
 
 ## 技术栈
 
-- **后端**: Spring Boot 2.5.15, Java 1.8+ (编译目标 Java 9)
+- **后端**: Spring Boot 2.5.15, Java 1.8+ (编译目标 Java 1.8)
 - **前端**: Thymeleaf, Bootstrap 5
 - **存储**: Elasticsearch
 - **构建**: Maven

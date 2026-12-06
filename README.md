@@ -107,7 +107,7 @@ java -jar target/business-trace-platform-0.0.3-SNAPSHOT.jar
 ## 技术栈
 
 - **SDK**: Spring Boot 2.x, AspectJ, Java 1.8+
-- **Platform**: Spring Boot 2.5.15, Thymeleaf, Bootstrap 5, Java 1.8+ (编译目标 Java 9)
+- **Platform**: Spring Boot 2.5.15, Thymeleaf, Bootstrap 5, Java 1.8+ (编译目标 Java 1.8)
 - **存储**: Elasticsearch
 
 ## 文档
