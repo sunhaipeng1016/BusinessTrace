@@ -1,106 +1,123 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>业务链路跟踪 - Trace Detail</title>
+    <title>链路详情 · BusinessTrace</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/logo.svg}">
     <link rel="stylesheet" th:href="@{/bootstrap.min.css}">
-    <style>
-        .table-hover tbody tr:hover { background-color: #f8f9fa; }
-        .table td { font-family: monospace; font-size: 0.85em; vertical-align: top; }
-        .params-cell { white-space: pre-wrap; word-break: break-all; max-width: 320px; }
-        .error-cell { white-space: pre-wrap; word-break: break-all; max-width: 320px; color: #dc3545; }
-        .json-block { white-space: pre-wrap; word-break: break-all; font-size: 0.8em;
-                      max-height: 6rem; overflow: auto; margin: 0;
-                      background-color: #f8f9fa; border: 1px solid #dee2e6;
-                      border-radius: 4px; padding: 0.5rem; }
-        .params-cell summary { cursor: pointer; color: #0d6efd; }
-        .parent-cell { color: #6c757d; }
-    </style>
+    <link rel="stylesheet" th:href="@{/app.css}">
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container-fluid">
-            <a class="navbar-brand" th:href="@{/traces}">业务链路跟踪平台</a>
+    <nav class="navbar app-navbar">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand d-flex align-items-center gap-2" th:href="@{/traces}">
+                <img class="brand-logo" th:src="@{/logo.svg}" alt="BusinessTrace">
+                <span>
+                    <span class="brand-text">业务链路跟踪平台</span>
+                    <span class="brand-sub">BUSINESS TRACE</span>
+                </span>
+            </a>
+            <span class="navbar-text brand-tag d-none d-md-inline">轻量级 · 可观测 · 链路诊断</span>
         </div>
     </nav>
 
-    <div class="container-fluid mt-3">
-        <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <main class="container-fluid px-4 py-4">
+        <div class="error-banner" role="alert" th:if="${errorMessage}">
+            <span th:text="${errorMessage}"></span>
+        </div>
 
-        <div class="row">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">链路详情：<code th:text="${traceId}"></code></h5>
-                        <a th:href="@{/traces}" class="btn btn-sm btn-outline-secondary">返回列表</a>
-                    </div>
-                    <div class="card-body p-0">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Span ID</th>
-                                    <th>父 Span</th>
-                                    <th>服务</th>
-                                    <th>方法</th>
-                                    <th>开始时间</th>
-                                    <th>耗时(ms)</th>
-                                    <th>状态</th>
-                                    <th>入参</th>
-                                    <th>出参</th>
-                                    <th>错误</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr th:each="span : ${spans}" class="span-row">
-                                    <td th:style="${span.parentSpanId} ? 'padding-left:2rem' : 'padding-left:0'"
-                                        th:text="${span.spanId}"></td>
-                                    <td class="parent-cell">
-                                        <span th:if="${span.parentSpanId}" th:text="${span.parentSpanId}"></span>
-                                        <span th:unless="${span.parentSpanId}" class="text-muted">-</span>
-                                    </td>
-                                    <td th:text="${span.serviceName}"></td>
-                                    <td th:text="${span.methodName}"></td>
-                                    <td>
-                                        <span th:if="${span.startTime}"
-                                              th:text="${#temporals.format(span.startTime, 'yyyy-MM-dd HH:mm:ss')}"></span>
-                                        <span th:unless="${span.startTime}" class="text-muted">-</span>
-                                    </td>
-                                    <td th:text="${span.durationMs}"></td>
-                                    <td>
-                                        <span class="badge bg-success text-nowrap" th:if="${span.status == 'OK' || span.status == '0'}">成功</span>
-                                        <span class="badge bg-danger text-nowrap" th:unless="${span.status == 'OK' || span.status == '0'}">失败</span>
-                                    </td>
-                                    <td class="params-cell">
-                                        <details th:if="${span.requestParams}">
-                                            <summary>查看</summary>
-                                            <pre class="json-block" th:text="${span.requestParams}"></pre>
-                                        </details>
-                                        <span th:unless="${span.requestParams}" class="text-muted">-</span>
-                                    </td>
-                                    <td class="params-cell">
-                                        <details th:if="${span.responseParams}">
-                                            <summary>查看</summary>
-                                            <pre class="json-block" th:text="${span.responseParams}"></pre>
-                                        </details>
-                                        <span th:unless="${span.responseParams}" class="text-muted">-</span>
-                                    </td>
-                                    <td class="error-cell">
-                                        <pre class="json-block" th:if="${span.errorMessage}" th:text="${span.errorMessage}"></pre>
-                                        <span th:unless="${span.errorMessage}" class="text-muted">-</span>
-                                    </td>
-                                </tr>
-                                <tr th:if="${#lists.isEmpty(spans) and #strings.isEmpty(errorMessage)}">
-                                    <td colspan="10" class="text-center text-muted py-4">未找到该 Trace ID 的链路数据</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+            <div>
+                <h4 class="page-title mb-1">链路详情</h4>
+                <p class="page-desc mb-0">Trace ID：<code class="mono" th:text="${traceId}"></code></p>
             </div>
         </div>
-    </div>
+
+        <section class="card app-card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0">调用链 Span 列表</h5>
+                <a th:href="@{/traces}" class="btn btn-sm btn-outline-secondary">返回列表</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table app-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Span ID</th>
+                            <th>父 Span</th>
+                            <th>服务</th>
+                            <th>方法</th>
+                            <th>开始时间</th>
+                            <th>耗时（ms）</th>
+                            <th>状态</th>
+                            <th>入参</th>
+                            <th>出参</th>
+                            <th>错误</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="span : ${spans}">
+                            <td class="span-cell"
+                                th:classappend="${span.parentSpanId} ? 'tree-child' : 'tree-root'"
+                                th:style="${span.parentSpanId} ? 'padding-left:2rem' : 'padding-left:0'">
+                                <code class="mono span-id" th:text="${span.spanId}"></code>
+                            </td>
+                            <td class="parent-cell">
+                                <span th:if="${span.parentSpanId}" th:text="${span.parentSpanId}"></span>
+                                <span th:unless="${span.parentSpanId}" class="text-muted">-</span>
+                            </td>
+                            <td><span class="service-name" th:text="${span.serviceName}"></span></td>
+                            <td><code class="mono method-name" th:text="${span.methodName}"></code></td>
+                            <td class="text-nowrap">
+                                <span th:if="${span.startTime}"
+                                      th:text="${#temporals.format(span.startTime, 'yyyy-MM-dd HH:mm:ss')}"></span>
+                                <span th:unless="${span.startTime}" class="text-muted">-</span>
+                            </td>
+                            <td>
+                                <span class="dur"
+                                      th:classappend="${span.durationMs >= 1000 ? 'dur-slow' : (span.durationMs >= 200 ? 'dur-mid' : 'dur-fast')}"
+                                      th:text="${span.durationMs}"></span>
+                            </td>
+                            <td>
+                                <span class="status-badge status-ok" th:if="${span.status == 'OK' || span.status == '0'}">成功</span>
+                                <span class="status-badge status-fail" th:unless="${span.status == 'OK' || span.status == '0'}">失败</span>
+                            </td>
+                            <td class="params-cell">
+                                <details th:if="${span.requestParams}">
+                                    <summary>查看</summary>
+                                    <pre class="json-block" th:text="${span.requestParams}"></pre>
+                                </details>
+                                <span th:unless="${span.requestParams}" class="text-muted">-</span>
+                            </td>
+                            <td class="params-cell">
+                                <details th:if="${span.responseParams}">
+                                    <summary>查看</summary>
+                                    <pre class="json-block" th:text="${span.responseParams}"></pre>
+                                </details>
+                                <span th:unless="${span.responseParams}" class="text-muted">-</span>
+                            </td>
+                            <td>
+                                <pre class="json-block" th:if="${span.errorMessage}" th:text="${span.errorMessage}"></pre>
+                                <span th:unless="${span.errorMessage}" class="text-muted">-</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(spans) and #strings.isEmpty(errorMessage)}">
+                            <td colspan="10" class="empty-state">
+                                <div class="empty-icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                         fill="none" stroke="#9aa7bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="11" cy="11" r="8"></circle>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                    </svg>
+                                </div>
+                                <div>未找到该 Trace ID 的链路数据</div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 
     <script th:src="@{/bootstrap.bundle.min.js}"></script>
 </body>

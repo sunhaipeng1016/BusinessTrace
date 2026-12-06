@@ -1,142 +1,159 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>业务链路跟踪 - Trace List</title>
+    <title>链路追踪 · BusinessTrace</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/logo.svg}">
     <link rel="stylesheet" th:href="@{/bootstrap.min.css}">
-    <style>
-        .table-hover tbody tr:hover { background-color: #f8f9fa; }
-        .table td { font-family: monospace; font-size: 0.85em; vertical-align: top; }
-        .duration-highlight { font-weight: bold; color: #0d6efd; }
-        .params-cell { white-space: pre-wrap; word-break: break-all; max-width: 300px; }
-        .error-cell { white-space: pre-wrap; word-break: break-all; max-width: 300px; color: #dc3545; }
-        .json-block { white-space: pre-wrap; word-break: break-all; font-size: 0.8em;
-                      max-height: 6rem; overflow: auto; margin: 0; }
-    </style>
+    <link rel="stylesheet" th:href="@{/app.css}">
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="/traces">业务链路跟踪平台</a>
+    <nav class="navbar app-navbar">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand d-flex align-items-center gap-2" th:href="@{/traces}">
+                <img class="brand-logo" th:src="@{/logo.svg}" alt="BusinessTrace">
+                <span>
+                    <span class="brand-text">业务链路跟踪平台</span>
+                    <span class="brand-sub">BUSINESS TRACE</span>
+                </span>
+            </a>
+            <span class="navbar-text brand-tag d-none d-md-inline">轻量级 · 可观测 · 链路诊断</span>
         </div>
     </nav>
 
-    <div class="container-fluid mt-3" id="mainContent">
-        <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-        <div class="row">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0">筛选条件</h5>
-                    </div>
-                    <div class="card-body">
-                        <form method="get" action="/traces" class="row g-3">
-                            <div class="col-md-3">
-                                <label class="form-label">Trace ID</label>
-                                <input type="text" name="traceId" class="form-control"
-                                       th:value="${traceId}" placeholder="输入Trace ID">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label">服务名称</label>
-                                <select name="serviceName" class="form-select">
-                                    <option value="">全部服务</option>
-                                    <option th:each="name : ${serviceNames}"
-                                            th:value="${name}"
-                                            th:text="${name}"
-                                            th:selected="${name == serviceName}"></option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label">方法名称</label>
-                                <input type="text" name="operationName" class="form-control"
-                                       th:value="${operationName}" placeholder="输入方法名称">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label">时间范围(小时)</label>
-                                <input type="number" name="lastHours" class="form-control"
-                                       th:value="${lastHours}" min="1" max="24">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label">每页条数</label>
-                                <select name="limit" class="form-select">
-                                    <option value="10" th:selected="${limit == 10}">10</option>
-                                    <option value="20" th:selected="${limit == 20}">20</option>
-                                    <option value="50" th:selected="${limit == 50}">50</option>
-                                    <option value="100" th:selected="${limit == 100}">100</option>
-                                </select>
-                            </div>
-                            <div class="col-12">
-                                <button type="submit" class="btn btn-primary">查询</button>
-                                <button type="button" class="btn btn-secondary ms-2" onclick="refreshList()">刷新</button>
-                                <span class="ms-3 text-muted">共 <span id="traceCount" th:text="${#lists.size(traces)}">0</span> 条链路</span>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+    <main class="container-fluid px-4 py-4" id="mainContent">
+        <div class="error-banner" role="alert" th:if="${errorMessage}">
+            <span th:text="${errorMessage}"></span>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+            <div>
+                <h4 class="page-title mb-1">链路追踪</h4>
+                <p class="page-desc mb-0">查询业务调用链路，快速定位异常与性能瓶颈</p>
             </div>
         </div>
 
-        <div class="row mt-3">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">链路列表</h5>
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="autoRefresh" checked>
-                            <label class="form-check-label" for="autoRefresh">自动刷新(30s)</label>
-                        </div>
+        <section class="card app-card mb-3">
+            <div class="card-body p-3">
+                <form method="get" action="/traces" class="row g-3 align-items-end">
+                    <div class="col-lg-3 col-md-4 col-sm-6">
+                        <label class="form-label">Trace ID</label>
+                        <input type="text" name="traceId" class="form-control mono"
+                               th:value="${traceId}" placeholder="输入 Trace ID">
                     </div>
-                    <div class="card-body p-0">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Trace ID</th>
-                                    <th>时间</th>
-                                    <th>服务</th>
-                                    <th>方法</th>
-                                    <th>入参</th>
-                                    <th>出参</th>
-                                    <th>错误信息</th>
-                                    <th>耗时(ms)</th>
-                                    <th>状态</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr th:each="trace : ${traces}" class="trace-row">
-                                    <td><a th:href="@{/traces/{id}(id=${trace.traceId})}" th:text="${trace.traceId}"></a></td>
-                                    <td th:text="${#temporals.format(trace.startTime, 'yyyy-MM-dd HH:mm:ss')}"></td>
-                                    <td th:text="${trace.rootServiceName}"></td>
-                                    <td th:text="${trace.rootOperationName}"></td>
-                                    <td class="params-cell">
-                                        <pre class="json-block" th:if="${trace.requestParams}" th:text="${trace.requestParams}"></pre>
-                                        <span th:unless="${trace.requestParams}" class="text-muted">-</span>
-                                    </td>
-                                    <td class="params-cell">
-                                        <pre class="json-block" th:if="${trace.responseParams}" th:text="${trace.responseParams}"></pre>
-                                        <span th:unless="${trace.responseParams}" class="text-muted">-</span>
-                                    </td>
-                                    <td class="error-cell">
-                                        <pre class="json-block" th:if="${trace.errorMessage}" th:text="${trace.errorMessage}"></pre>
-                                        <span th:unless="${trace.errorMessage}" class="text-muted">-</span>
-                                    </td>
-                                    <td class="duration-highlight" th:text="${trace.durationMs}"></td>
-                                    <td>
-                                        <span class="badge bg-success text-nowrap" th:if="${trace.status == 'OK' || trace.status == '0'}">成功</span>
-                                        <span class="badge bg-danger text-nowrap" th:unless="${trace.status == 'OK' || trace.status == '0'}">失败</span>
-                                    </td>
-                                </tr>
-                                <tr th:if="${#lists.isEmpty(traces) and #strings.isEmpty(errorMessage)}">
-                                    <td colspan="9" class="text-center text-muted py-4">暂无链路数据</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div class="col-lg-2 col-md-3 col-sm-6">
+                        <label class="form-label">服务名称</label>
+                        <select name="serviceName" class="form-select">
+                            <option value="">全部服务</option>
+                            <option th:each="name : ${serviceNames}"
+                                    th:value="${name}"
+                                    th:text="${name}"
+                                    th:selected="${name == serviceName}"></option>
+                        </select>
                     </div>
+                    <div class="col-lg-3 col-md-4 col-sm-6">
+                        <label class="form-label">方法名称</label>
+                        <input type="text" name="operationName" class="form-control mono"
+                               th:value="${operationName}" placeholder="输入方法名称">
+                    </div>
+                    <div class="col-lg-2 col-md-3 col-sm-6">
+                        <label class="form-label">时间范围（小时）</label>
+                        <input type="number" name="lastHours" class="form-control"
+                               th:value="${lastHours}" min="1" max="24">
+                    </div>
+                    <div class="col-lg-2 col-md-3 col-sm-6">
+                        <label class="form-label">每页条数</label>
+                        <select name="limit" class="form-select">
+                            <option value="10" th:selected="${limit == 10}">10</option>
+                            <option value="20" th:selected="${limit == 20}">20</option>
+                            <option value="50" th:selected="${limit == 50}">50</option>
+                            <option value="100" th:selected="${limit == 100}">100</option>
+                        </select>
+                    </div>
+                    <div class="col-12 d-flex align-items-center gap-2">
+                        <button type="submit" class="btn btn-primary px-4">查询</button>
+                        <button type="button" class="btn btn-outline-secondary" onclick="refreshList()">刷新</button>
+                        <span class="ms-2 text-muted small">共 <span id="traceCount" th:text="${#lists.size(traces)}">0</span> 条链路</span>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="card app-card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <h5 class="mb-0">链路列表</h5>
+                    <span class="count-chip" th:text="${#lists.size(traces)}">0</span>
+                </div>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="autoRefresh" checked>
+                    <label class="form-check-label small" for="autoRefresh">自动刷新（30s）</label>
                 </div>
             </div>
-        </div>
-    </div>
+            <div class="table-responsive">
+                <table class="table app-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Trace ID</th>
+                            <th>时间</th>
+                            <th>服务</th>
+                            <th>方法</th>
+                            <th>入参</th>
+                            <th>出参</th>
+                            <th>错误信息</th>
+                            <th>耗时（ms）</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="trace : ${traces}">
+                            <td>
+                                <a class="trace-id" th:href="@{/traces/{id}(id=${trace.traceId})}"
+                                   th:text="${trace.traceId}" th:title="${trace.traceId}"></a>
+                            </td>
+                            <td class="text-nowrap" th:text="${#temporals.format(trace.startTime, 'yyyy-MM-dd HH:mm:ss')}"></td>
+                            <td><span class="service-name" th:text="${trace.rootServiceName}"></span></td>
+                            <td><code class="mono method-name" th:text="${trace.rootOperationName}"></code></td>
+                            <td>
+                                <pre class="json-block" th:if="${trace.requestParams}" th:text="${trace.requestParams}"></pre>
+                                <span th:unless="${trace.requestParams}" class="text-muted">-</span>
+                            </td>
+                            <td>
+                                <pre class="json-block" th:if="${trace.responseParams}" th:text="${trace.responseParams}"></pre>
+                                <span th:unless="${trace.responseParams}" class="text-muted">-</span>
+                            </td>
+                            <td>
+                                <pre class="json-block" th:if="${trace.errorMessage}" th:text="${trace.errorMessage}"></pre>
+                                <span th:unless="${trace.errorMessage}" class="text-muted">-</span>
+                            </td>
+                            <td>
+                                <span class="dur"
+                                      th:classappend="${trace.durationMs >= 1000 ? 'dur-slow' : (trace.durationMs >= 200 ? 'dur-mid' : 'dur-fast')}"
+                                      th:text="${trace.durationMs}"></span>
+                            </td>
+                            <td>
+                                <span class="status-badge status-ok" th:if="${trace.status == 'OK' || trace.status == '0'}">成功</span>
+                                <span class="status-badge status-fail" th:unless="${trace.status == 'OK' || trace.status == '0'}">失败</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(traces) and #strings.isEmpty(errorMessage)}">
+                            <td colspan="9" class="empty-state">
+                                <div class="empty-icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                         fill="none" stroke="#9aa7bd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="11" cy="11" r="8"></circle>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                    </svg>
+                                </div>
+                                <div>暂无链路数据</div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
 
     <script th:src="@{/bootstrap.bundle.min.js}"></script>
     <script>
@@ -199,19 +216,25 @@
 
         function syncErrorBanner(doc) {
             const container = document.getElementById('mainContent');
-            const fetchedAlert = doc.querySelector('.alert.alert-danger');
-            const currentAlert = container.querySelector('.alert.alert-danger');
-            if (fetchedAlert) {
-                if (currentAlert) {
-                    currentAlert.textContent = fetchedAlert.textContent;
+            const fetchedBanner = doc.querySelector('.error-banner');
+            const currentBanner = container.querySelector('.error-banner');
+            if (fetchedBanner) {
+                const msg = fetchedBanner.querySelector('span')
+                    ? fetchedBanner.querySelector('span').textContent
+                    : fetchedBanner.textContent;
+                if (currentBanner) {
+                    const span = currentBanner.querySelector('span');
+                    if (span) { span.textContent = msg; } else { currentBanner.textContent = msg; }
                 } else {
-                    const alert = document.createElement('div');
-                    alert.className = 'alert alert-danger';
-                    alert.textContent = fetchedAlert.textContent;
-                    container.insertBefore(alert, container.firstChild);
+                    const banner = document.createElement('div');
+                    banner.className = 'error-banner';
+                    banner.setAttribute('role', 'alert');
+                    banner.innerHTML = '<span></span>';
+                    banner.querySelector('span').textContent = msg;
+                    container.insertBefore(banner, container.firstChild);
                 }
-            } else if (currentAlert) {
-                currentAlert.remove();
+            } else if (currentBanner) {
+                currentBanner.remove();
             }
         }
 
