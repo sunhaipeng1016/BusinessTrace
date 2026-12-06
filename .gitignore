@@ -62,3 +62,6 @@ otelcol/
 hs_err_pid*
 replay_pid*
 >>>>>>> 70bd91af3cc458806c252de3815960de7a5ef15d
+
+# SDD isolated worktrees
+.worktrees/
