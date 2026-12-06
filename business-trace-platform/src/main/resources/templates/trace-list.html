@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>业务链路跟踪 - Trace List</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/logo.svg}">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/bootstrap.min.css}">
     <style>
         .table-hover tbody tr:hover { background-color: #f8f9fa; }
         .table td { font-family: monospace; font-size: 0.85em; vertical-align: top; }
         .duration-highlight { font-weight: bold; color: #0d6efd; }
         .params-cell { white-space: pre-wrap; word-break: break-all; max-width: 300px; }
         .error-cell { white-space: pre-wrap; word-break: break-all; max-width: 300px; color: #dc3545; }
+        .json-block { white-space: pre-wrap; word-break: break-all; font-size: 0.8em;
+                      max-height: 6rem; overflow: auto; margin: 0; }
     </style>
 </head>
 <body>
@@ -21,7 +23,7 @@
         </div>
     </nav>
 
-    <div class="container-fluid mt-3">
+    <div class="container-fluid mt-3" id="mainContent">
         <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
         <div class="row">
             <div class="col-12">
@@ -33,33 +35,42 @@
                         <form method="get" action="/traces" class="row g-3">
                             <div class="col-md-3">
                                 <label class="form-label">Trace ID</label>
-                                <input type="text" name="traceId" class="form-control" 
+                                <input type="text" name="traceId" class="form-control"
                                        th:value="${traceId}" placeholder="输入Trace ID">
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label">服务名称</label>
                                 <select name="serviceName" class="form-select">
                                     <option value="">全部服务</option>
-                                    <option th:each="name : ${serviceNames}" 
-                                            th:value="${name}" 
+                                    <option th:each="name : ${serviceNames}"
+                                            th:value="${name}"
                                             th:text="${name}"
                                             th:selected="${name == serviceName}"></option>
                                 </select>
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">方法名称</label>
-                                <input type="text" name="operationName" class="form-control" 
+                                <input type="text" name="operationName" class="form-control"
                                        th:value="${operationName}" placeholder="输入方法名称">
                             </div>
                             <div class="col-md-2">
                                 <label class="form-label">时间范围(小时)</label>
-                                <input type="number" name="lastHours" class="form-control" 
+                                <input type="number" name="lastHours" class="form-control"
                                        th:value="${lastHours}" min="1" max="24">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">每页条数</label>
+                                <select name="limit" class="form-select">
+                                    <option value="10" th:selected="${limit == 10}">10</option>
+                                    <option value="20" th:selected="${limit == 20}">20</option>
+                                    <option value="50" th:selected="${limit == 50}">50</option>
+                                    <option value="100" th:selected="${limit == 100}">100</option>
+                                </select>
                             </div>
                             <div class="col-12">
                                 <button type="submit" class="btn btn-primary">查询</button>
-                                <button type="button" class="btn btn-secondary ms-2" onclick="location.reload()">刷新</button>
-                                <span class="ms-3 text-muted">共 <span th:text="${#lists.size(traces)}">0</span> 条链路</span>
+                                <button type="button" class="btn btn-secondary ms-2" onclick="refreshList()">刷新</button>
+                                <span class="ms-3 text-muted">共 <span id="traceCount" th:text="${#lists.size(traces)}">0</span> 条链路</span>
                             </div>
                         </form>
                     </div>
@@ -99,22 +110,21 @@
                                     <td th:text="${trace.rootServiceName}"></td>
                                     <td th:text="${trace.rootOperationName}"></td>
                                     <td class="params-cell">
-                                        <span th:if="${trace.requestParams}" th:text="${trace.requestParams}"></span>
+                                        <pre class="json-block" th:if="${trace.requestParams}" th:text="${trace.requestParams}"></pre>
                                         <span th:unless="${trace.requestParams}" class="text-muted">-</span>
                                     </td>
                                     <td class="params-cell">
-                                        <span th:if="${trace.responseParams}" th:text="${trace.responseParams}"></span>
+                                        <pre class="json-block" th:if="${trace.responseParams}" th:text="${trace.responseParams}"></pre>
                                         <span th:unless="${trace.responseParams}" class="text-muted">-</span>
                                     </td>
                                     <td class="error-cell">
-                                        <span th:if="${trace.errorMessage}" th:text="${trace.errorMessage}"></span>
+                                        <pre class="json-block" th:if="${trace.errorMessage}" th:text="${trace.errorMessage}"></pre>
                                         <span th:unless="${trace.errorMessage}" class="text-muted">-</span>
                                     </td>
                                     <td class="duration-highlight" th:text="${trace.durationMs}"></td>
                                     <td>
-                                        <span th:text="${trace.status == 'OK' || trace.status == '0'} ? '✓ 成功' : '✗ 失败'"
-                                              th:classappend="${trace.status == 'OK' || trace.status == '0'} ? 'text-success fw-bold' : 'text-danger fw-bold'">
-                                        </span>
+                                        <span class="badge bg-success text-nowrap" th:if="${trace.status == 'OK' || trace.status == '0'}">成功</span>
+                                        <span class="badge bg-danger text-nowrap" th:unless="${trace.status == 'OK' || trace.status == '0'}">失败</span>
                                     </td>
                                 </tr>
                                 <tr th:if="${#lists.isEmpty(traces) and #strings.isEmpty(errorMessage)}">
@@ -128,7 +138,7 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script th:src="@{/bootstrap.bundle.min.js}"></script>
     <script>
         let autoRefreshEnabled = true;
         let refreshInterval;
@@ -143,14 +153,58 @@
         });
 
         function startAutoRefresh() {
-            refreshInterval = setInterval(() => {
-                location.reload();
-            }, 5000);
+            stopAutoRefresh();
+            refreshInterval = setInterval(refreshList, 30000);
         }
 
         function stopAutoRefresh() {
             if (refreshInterval) {
                 clearInterval(refreshInterval);
+                refreshInterval = null;
+            }
+        }
+
+        function refreshList() {
+            fetch('/traces' + location.search, {
+                headers: { 'X-Requested-With': 'fetch' }
+            }).then(function(response) {
+                return response.ok ? response.text() : null;
+            }).then(function(html) {
+                if (!html) {
+                    return;
+                }
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const newBody = doc.querySelector('table tbody');
+                const currentBody = document.querySelector('table tbody');
+                if (newBody && currentBody) {
+                    currentBody.innerHTML = newBody.innerHTML;
+                }
+                syncErrorBanner(doc);
+                const newCount = doc.getElementById('traceCount');
+                const currentCount = document.getElementById('traceCount');
+                if (newCount && currentCount) {
+                    currentCount.textContent = newCount.textContent;
+                }
+            }).catch(function(e) {
+                console.error('自动刷新失败', e);
+            });
+        }
+
+        function syncErrorBanner(doc) {
+            const container = document.getElementById('mainContent');
+            const fetchedAlert = doc.querySelector('.alert.alert-danger');
+            const currentAlert = container.querySelector('.alert.alert-danger');
+            if (fetchedAlert) {
+                if (currentAlert) {
+                    currentAlert.textContent = fetchedAlert.textContent;
+                } else {
+                    const alert = document.createElement('div');
+                    alert.className = 'alert alert-danger';
+                    alert.textContent = fetchedAlert.textContent;
+                    container.insertBefore(alert, container.firstChild);
+                }
+            } else if (currentAlert) {
+                currentAlert.remove();
             }
         }
 

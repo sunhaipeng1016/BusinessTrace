@@ -5,14 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>业务链路跟踪 - Trace Detail</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/logo.svg}">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/bootstrap.min.css}">
     <style>
         .table-hover tbody tr:hover { background-color: #f8f9fa; }
         .table td { font-family: monospace; font-size: 0.85em; vertical-align: top; }
         .params-cell { white-space: pre-wrap; word-break: break-all; max-width: 320px; }
         .error-cell { white-space: pre-wrap; word-break: break-all; max-width: 320px; color: #dc3545; }
-        .params-cell pre { background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px;
-                           padding: 0.5rem; margin-top: 0.35rem; max-height: 220px; overflow: auto; }
+        .json-block { white-space: pre-wrap; word-break: break-all; font-size: 0.8em;
+                      max-height: 6rem; overflow: auto; margin: 0;
+                      background-color: #f8f9fa; border: 1px solid #dee2e6;
+                      border-radius: 4px; padding: 0.5rem; }
         .params-cell summary { cursor: pointer; color: #0d6efd; }
         .parent-cell { color: #6c757d; }
     </style>
@@ -67,26 +69,25 @@
                                     </td>
                                     <td th:text="${span.durationMs}"></td>
                                     <td>
-                                        <span th:text="${span.status == 'OK' || span.status == '0'} ? '✓ 成功' : '✗ 失败'"
-                                              th:classappend="${span.status == 'OK' || span.status == '0'} ? 'text-success fw-bold' : 'text-danger fw-bold'">
-                                        </span>
+                                        <span class="badge bg-success text-nowrap" th:if="${span.status == 'OK' || span.status == '0'}">成功</span>
+                                        <span class="badge bg-danger text-nowrap" th:unless="${span.status == 'OK' || span.status == '0'}">失败</span>
                                     </td>
                                     <td class="params-cell">
                                         <details th:if="${span.requestParams}">
                                             <summary>查看</summary>
-                                            <pre th:text="${span.requestParams}"></pre>
+                                            <pre class="json-block" th:text="${span.requestParams}"></pre>
                                         </details>
                                         <span th:unless="${span.requestParams}" class="text-muted">-</span>
                                     </td>
                                     <td class="params-cell">
                                         <details th:if="${span.responseParams}">
                                             <summary>查看</summary>
-                                            <pre th:text="${span.responseParams}"></pre>
+                                            <pre class="json-block" th:text="${span.responseParams}"></pre>
                                         </details>
                                         <span th:unless="${span.responseParams}" class="text-muted">-</span>
                                     </td>
                                     <td class="error-cell">
-                                        <span th:if="${span.errorMessage}" th:text="${span.errorMessage}"></span>
+                                        <pre class="json-block" th:if="${span.errorMessage}" th:text="${span.errorMessage}"></pre>
                                         <span th:unless="${span.errorMessage}" class="text-muted">-</span>
                                     </td>
                                 </tr>
@@ -101,6 +102,6 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script th:src="@{/bootstrap.bundle.min.js}"></script>
 </body>
 </html>
