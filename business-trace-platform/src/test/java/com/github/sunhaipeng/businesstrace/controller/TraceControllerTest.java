@@ -127,7 +127,7 @@ class TraceControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("trace-detail"))
                 .andExpect(model().attribute("traceId", "ERR"))
-                .andExpect(model().attribute("errorMessage", "ES 不可用"))
+                .andExpect(model().attribute("errorMessage", "无法连接 Elasticsearch，请稍后重试"))
                 .andExpect(model().attribute("spans", hasSize(0)));
     }
 

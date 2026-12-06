@@ -82,7 +82,9 @@ public class TraceController {
         try {
             model.addAttribute("spans", traceService.getTraceById(traceId));
         } catch (TraceSearchException e) {
-            model.addAttribute("errorMessage", e.getMessage());
+            // 完整异常（含内部 ES 地址）只进日志，页面只展示脱敏提示
+            log.error("Failed to get trace detail: traceId={}", traceId, e);
+            model.addAttribute("errorMessage", ES_ERROR_MESSAGE);
             model.addAttribute("spans", Collections.emptyList());
         }
         model.addAttribute("traceId", traceId);
