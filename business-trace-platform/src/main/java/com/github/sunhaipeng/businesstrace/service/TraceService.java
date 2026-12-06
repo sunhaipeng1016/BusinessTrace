@@ -2,18 +2,26 @@ package com.github.sunhaipeng.businesstrace.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.sunhaipeng.businesstrace.exception.TraceSearchException;
 import com.github.sunhaipeng.businesstrace.model.Span;
 import com.github.sunhaipeng.businesstrace.model.TraceSummary;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
 
 @Service
 public class TraceService {
+
+    private static final Logger log = LoggerFactory.getLogger(TraceService.class);
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
@@ -34,31 +42,7 @@ public class TraceService {
                                            Instant startTime, Instant endTime, int limit) {
         
         Map<String, Object> query = buildSearchQuery(serviceName, operationName, minDurationMs, maxDurationMs, startTime, endTime, limit);
-        
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
-        
-        try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
-            return parseTraceSummaries(jsonNode);
-        } catch (Exception e) {
-            System.err.println("Failed to search traces: " + e.getMessage());
-            e.printStackTrace();
-            return Collections.emptyList();
-        }
+        return parseTraceSummaries(readJson(postSearch(query)));
     }
 
     public List<TraceSummary> searchTracesByTraceId(String traceId) {
@@ -67,30 +51,7 @@ public class TraceService {
         query.put("size", 1000);
         query.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "desc")));
         
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
-        
-        try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
-            return parseTraceSummaries(jsonNode);
-        } catch (Exception e) {
-            System.err.println("Failed to search by traceId: " + e.getMessage());
-            e.printStackTrace();
-            return Collections.emptyList();
-        }
+        return parseTraceSummaries(readJson(postSearch(query)));
     }
 
     public List<Span> getTraceById(String traceId) {
@@ -99,30 +60,7 @@ public class TraceService {
         query.put("size", 1000);
         query.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "asc")));
         
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
-        
-        try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
-            return parseSpans(jsonNode);
-        } catch (Exception e) {
-            System.err.println("Failed to get trace by id: " + e.getMessage());
-            e.printStackTrace();
-            return Collections.emptyList();
-        }
+        return parseSpans(readJson(postSearch(query)));
     }
 
     public List<String> getServiceNames() {
@@ -135,24 +73,8 @@ public class TraceService {
         servicesAgg.put("terms", terms);
         query.put("aggs", Collections.singletonMap("services", servicesAgg));
         
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
-        
         try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
+            JsonNode jsonNode = readJson(postSearch(query));
             
             List<String> services = new ArrayList<>();
             JsonNode buckets = jsonNode.path("aggregations").path("services").path("buckets");
@@ -163,10 +85,41 @@ public class TraceService {
             }
             
             return services;
-        } catch (Exception e) {
-            System.err.println("Failed to get service names: " + e.getMessage());
-            e.printStackTrace();
+        } catch (TraceSearchException e) {
+            log.warn("Failed to get service names", e);
             return Collections.emptyList();
+        }
+    }
+
+    private String postSearch(Map<String, Object> query) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
+        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
+        
+        try {
+            ResponseEntity<String> response = restTemplate.postForEntity(
+                esUri + "/" + traceIndex + "/_search",
+                request,
+                String.class
+            );
+            
+            if (response.getBody() == null) {
+                throw new TraceSearchException("Elasticsearch 返回空响应", null);
+            }
+            return response.getBody();
+        } catch (ResourceAccessException e) {
+            throw new TraceSearchException("无法连接 Elasticsearch: " + e.getMessage(), e);
+        } catch (RestClientException e) {
+            throw new TraceSearchException("查询 Elasticsearch 失败: " + e.getMessage(), e);
+        }
+    }
+
+    private JsonNode readJson(String body) {
+        try {
+            return objectMapper.readTree(body);
+        } catch (IOException e) {
+            throw new TraceSearchException("解析 Elasticsearch 响应失败: " + e.getMessage(), e);
         }
     }
 

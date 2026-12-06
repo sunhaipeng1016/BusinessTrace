@@ -1,5 +1,6 @@
 package com.github.sunhaipeng.businesstrace.controller;
 
+import com.github.sunhaipeng.businesstrace.exception.TraceSearchException;
 import com.github.sunhaipeng.businesstrace.model.Span;
 import com.github.sunhaipeng.businesstrace.model.TraceSummary;
 import com.github.sunhaipeng.businesstrace.service.TraceService;
@@ -10,8 +11,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.io.IOException;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 
 @Controller
@@ -30,19 +31,24 @@ public class TraceController {
                             @RequestParam(required = false) String operationName,
                             @RequestParam(required = false) Integer lastHours,
                             @RequestParam(defaultValue = "50") int limit,
-                            Model model) throws IOException {
+                            Model model) {
         
         Instant endTime = Instant.now();
         Instant startTime = lastHours != null ? endTime.minusSeconds(lastHours * 3600L) : endTime.minusSeconds(3600L);
         
         List<TraceSummary> traces;
-        if (traceId != null && !traceId.isEmpty()) {
-            traces = traceService.searchTracesByTraceId(traceId);
-        } else {
-            traces = traceService.searchTraces(
-                serviceName, operationName, null, null,
-                startTime, endTime, limit
-            );
+        try {
+            if (traceId != null && !traceId.isEmpty()) {
+                traces = traceService.searchTracesByTraceId(traceId);
+            } else {
+                traces = traceService.searchTraces(
+                    serviceName, operationName, null, null,
+                    startTime, endTime, limit
+                );
+            }
+        } catch (TraceSearchException e) {
+            model.addAttribute("errorMessage", e.getMessage());
+            traces = Collections.emptyList();
         }
         
         List<String> serviceNames = traceService.getServiceNames();

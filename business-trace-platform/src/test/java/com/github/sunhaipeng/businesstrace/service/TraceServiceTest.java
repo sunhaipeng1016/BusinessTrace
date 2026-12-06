@@ -3,6 +3,7 @@ package com.github.sunhaipeng.businesstrace.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.sunhaipeng.businesstrace.exception.TraceSearchException;
 import com.github.sunhaipeng.businesstrace.model.TraceSummary;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,11 +12,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class TraceServiceTest {
@@ -86,6 +91,16 @@ class TraceServiceTest {
 
         assertEquals(1, result.size());
         assertEquals("OK", result.get(0).getStatus());
+        server.verify();
+    }
+
+    @Test
+    void esFailureThrowsTraceSearchException() {
+        server.expect(requestTo(ES_SEARCH_URL))
+                .andRespond(withException(new IOException("Connection refused")));
+
+        TraceSearchException ex = assertThrows(TraceSearchException.class, this::search);
+        assertTrue(ex.getMessage().contains("无法连接"), ex.getMessage());
         server.verify();
     }
 

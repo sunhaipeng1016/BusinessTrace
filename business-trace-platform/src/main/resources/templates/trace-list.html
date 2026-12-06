@@ -22,6 +22,7 @@
     </nav>
 
     <div class="container-fluid mt-3">
+        <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
         <div class="row">
             <div class="col-12">
                 <div class="card">
@@ -116,7 +117,7 @@
                                         </span>
                                     </td>
                                 </tr>
-                                <tr th:if="${#lists.isEmpty(traces)}">
+                                <tr th:if="${#lists.isEmpty(traces) and #strings.isEmpty(errorMessage)}">
                                     <td colspan="9" class="text-center text-muted py-4">暂无链路数据</td>
                                 </tr>
                             </tbody>
