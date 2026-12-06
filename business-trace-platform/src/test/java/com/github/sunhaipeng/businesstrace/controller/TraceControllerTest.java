@@ -64,6 +64,7 @@ class TraceControllerTest {
     void detailRouteReturnsTraceDetailViewWithSpans() throws Exception {
         Span root = span("T1", "SP1", "order", "CreateOrder");
         Span child = span("T1", "SP2", "payment", "Pay");
+        child.setParentSpanId("SP1");
         when(traceService.getTraceById("T1")).thenReturn(Arrays.asList(root, child));
 
         MvcResult result = mockMvc.perform(get("/traces/T1"))
@@ -76,7 +77,9 @@ class TraceControllerTest {
         @SuppressWarnings("unchecked")
         List<Span> spans = (List<Span>) result.getModelAndView().getModel().get("spans");
         assertEquals("SP1", spans.get(0).getSpanId());
+        assertNull(spans.get(0).getParentSpanId());
         assertEquals("SP2", spans.get(1).getSpanId());
+        assertEquals("SP1", spans.get(1).getParentSpanId());
     }
 
     @Test
@@ -161,10 +164,18 @@ class TraceControllerTest {
         engine.setTemplateResolver(resolver);
 
         Span root = span("T1", "SP1", "order", "CreateOrder");
+        Span child = span("T1", "SP2", "payment", "Pay");
+        child.setParentSpanId("SP1");
         String html = engine.process("trace-detail",
-                templateContext("T1", Collections.singletonList(root)));
+                templateContext("T1", Arrays.asList(root, child)));
         assertTrue(html.contains("SP1"), html);
+        assertTrue(html.contains("SP2"), html);
         assertTrue(html.contains("padding-left:0"), html);
+        assertTrue(html.contains("padding-left:2rem"), html);
+        assertTrue(html.indexOf("padding-left:0") < html.indexOf("padding-left:2rem"), html);
+        // 父 Span 列是唯一输出原始 span ID 文本 <span> 的位置
+        assertTrue(html.contains("<span>SP1</span>"), html);
+        assertTrue(html.contains("href=\"/traces\""), html);
 
         String emptyHtml = engine.process("trace-detail",
                 templateContext("NOTFOUND", Collections.<Span>emptyList()));
