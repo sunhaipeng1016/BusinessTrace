@@ -4,6 +4,8 @@ import com.github.sunhaipeng.businesstrace.exception.TraceSearchException;
 import com.github.sunhaipeng.businesstrace.model.Span;
 import com.github.sunhaipeng.businesstrace.model.TraceSummary;
 import com.github.sunhaipeng.businesstrace.service.TraceService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +20,9 @@ import java.util.List;
 @Controller
 @RequestMapping("/traces")
 public class TraceController {
+
+    private static final Logger log = LoggerFactory.getLogger(TraceController.class);
+    private static final String ES_ERROR_MESSAGE = "无法连接 Elasticsearch，请稍后重试";
 
     private final TraceService traceService;
 
@@ -37,6 +42,8 @@ public class TraceController {
         Instant startTime = lastHours != null ? endTime.minusSeconds(lastHours * 3600L) : endTime.minusSeconds(3600L);
         
         List<TraceSummary> traces;
+        List<String> serviceNames = Collections.emptyList();
+        boolean searchFailed = false;
         try {
             if (traceId != null && !traceId.isEmpty()) {
                 traces = traceService.searchTracesByTraceId(traceId);
@@ -47,11 +54,17 @@ public class TraceController {
                 );
             }
         } catch (TraceSearchException e) {
-            model.addAttribute("errorMessage", e.getMessage());
+            // 完整异常（含内部 ES 地址）只进日志，页面只展示脱敏提示
+            log.error("Failed to search traces", e);
+            model.addAttribute("errorMessage", ES_ERROR_MESSAGE);
             traces = Collections.emptyList();
+            searchFailed = true;
         }
-        
-        List<String> serviceNames = traceService.getServiceNames();
+
+        // 查询已失败时不再发起一次注定失败的 ES 调用
+        if (!searchFailed) {
+            serviceNames = traceService.getServiceNames();
+        }
         
         model.addAttribute("traces", traces);
         model.addAttribute("serviceNames", serviceNames);

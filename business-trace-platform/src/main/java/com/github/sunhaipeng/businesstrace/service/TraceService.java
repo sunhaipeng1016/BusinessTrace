@@ -203,18 +203,21 @@ public class TraceService {
     }
 
     /**
-     * 优先选择没有 parent_span_id 的根 span；没有根 span 时回退到开始时间最早的 span。
+     * 优先选择没有 parent_span_id 的根 span（多个时取开始时间最早的）；
+     * 没有根 span 时回退到开始时间最早的 span。
      */
     private JsonNode selectRootSpan(List<JsonNode> spans) {
         JsonNode rootSpan = null;
         JsonNode earliestSpan = null;
+        long rootStart = Long.MAX_VALUE;
         long earliestStart = Long.MAX_VALUE;
 
         for (JsonNode span : spans) {
-            if (rootSpan == null && isRootSpan(span)) {
+            long start = span.path("start_time_unix_nano").asLong();
+            if (isRootSpan(span) && start < rootStart) {
+                rootStart = start;
                 rootSpan = span;
             }
-            long start = span.path("start_time_unix_nano").asLong();
             if (start < earliestStart) {
                 earliestStart = start;
                 earliestSpan = span;

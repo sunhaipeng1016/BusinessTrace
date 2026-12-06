@@ -34,7 +34,11 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -58,6 +62,26 @@ class TraceControllerTest {
         // TraceController has a constructor dependency; supply the mock explicitly
         // so MockMvc needs no Spring application context.
         mockMvc = MockMvcBuilders.standaloneSetup(new TraceController(traceService)).build();
+    }
+
+    @Test
+    void listRouteShowsSanitizedBannerAndSkipsServiceNamesWhenSearchFails() throws Exception {
+        TraceSearchException esDown = new TraceSearchException(
+                "无法连接 Elasticsearch: I/O error on POST request for " +
+                        "\"http://localhost:9200/otel-traces/_search\": Connection refused", null);
+        when(traceService.searchTraces(any(), any(), any(), any(), any(), any(), anyInt()))
+                .thenThrow(esDown);
+        when(traceService.getServiceNames())
+                .thenThrow(new TraceSearchException("getServiceNames should not be called", null));
+
+        mockMvc.perform(get("/traces"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("trace-list"))
+                .andExpect(model().attribute("errorMessage", "无法连接 Elasticsearch，请稍后重试"))
+                .andExpect(model().attribute("traces", hasSize(0)))
+                .andExpect(model().attribute("serviceNames", hasSize(0)));
+
+        verify(traceService, never()).getServiceNames();
     }
 
     @Test

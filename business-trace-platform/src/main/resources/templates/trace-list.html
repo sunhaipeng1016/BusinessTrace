@@ -142,6 +142,7 @@
     <script>
         let autoRefreshEnabled = true;
         let refreshInterval;
+        let refreshSeq = 0;
 
         document.getElementById('autoRefresh').addEventListener('change', function() {
             autoRefreshEnabled = this.checked;
@@ -165,12 +166,18 @@
         }
 
         function refreshList() {
+            const seq = ++refreshSeq;
             fetch('/traces' + location.search, {
                 headers: { 'X-Requested-With': 'fetch' }
             }).then(function(response) {
-                return response.ok ? response.text() : null;
+                if (!response.ok) {
+                    console.warn('自动刷新失败，HTTP ' + response.status);
+                    return null;
+                }
+                return response.text();
             }).then(function(html) {
-                if (!html) {
+                // 丢弃过期请求的响应，避免覆盖较新的刷新结果
+                if (seq !== refreshSeq || !html) {
                     return;
                 }
                 const doc = new DOMParser().parseFromString(html, 'text/html');
