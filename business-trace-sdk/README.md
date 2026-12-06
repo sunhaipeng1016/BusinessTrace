@@ -310,7 +310,12 @@ request.getHeaders().set("X-B3-ParentSpanId", parentSpanId);
 
 ### 注意事项
 
-1. **RestTemplate 使用**：必须使用 SDK 提供的 `traceRestTemplate` Bean，或者手动添加 `TraceClientInterceptor`
+1. **RestTemplate 使用**：必须使用 SDK 提供的 `traceRestTemplate` Bean，或者手动添加 `TraceClientInterceptor`。当容器中存在多个 `RestTemplate` Bean 时，按类型注入会冲突，需用 `@Qualifier("traceRestTemplate")` 明确指定：
+   ```java
+   @Autowired
+   @Qualifier("traceRestTemplate")
+   private RestTemplate traceRestTemplate;
+   ```
 2. **Dubbo 版本**：支持 Dubbo 3.x 版本，使用 Dubbo 2.x 需要调整 Filter 实现
 3. **线程清理**：SDK 会自动在请求完成后清理 ThreadLocal，避免内存泄漏
 4. **异步线程**：必须配置 `TraceTaskDecorator` 才能在线程池中传递 traceId

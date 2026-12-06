@@ -60,8 +60,7 @@ public class TraceController {
         model.addAttribute("operationName", operationName);
         model.addAttribute("lastHours", lastHours != null ? lastHours : 1);
         model.addAttribute("limit", limit);
-        model.addAttribute("currentTime", System.currentTimeMillis());
-        
+
         return "trace-list";
     }
 
