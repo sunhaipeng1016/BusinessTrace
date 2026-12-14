@@ -2,6 +2,8 @@
 
 轻量级业务链路跟踪 SDK，基于 Spring Boot 和 AOP 实现，自动采集方法调用的入参、出参、错误信息和耗时，并直接上报到 Elasticsearch。
 
+> 完整接入指南见[操作手册](../docs/操作手册.md)，架构与数据模型见[技术文档](../docs/技术文档.md)。
+
 ## 特性
 
 - **零侵入**：`@TraceMethod` 注解即可自动跟踪
@@ -34,12 +36,7 @@ business:
       index: otel-traces
 ```
 
-| 配置项 | 默认值 | 说明 |
-|--------|--------|------|
-| business.trace.enabled | true | 是否启用 |
-| business.trace.service-name | 类名 | 服务名称 |
-| business.trace.elasticsearch.uri | http://localhost:9200 | ES 地址 |
-| business.trace.elasticsearch.index | otel-traces | 索引名称 |
+各配置项的类型、默认值与说明见[操作手册 §2.2](../docs/操作手册.md#22-配置)。
 
 ### 3. 使用注解
 
@@ -83,34 +80,21 @@ String traceId = TraceContext.getTraceId();   // 获取当前 traceId
 
 ## 数据格式
 
-每次方法调用以 JSON 写入 Elasticsearch，主要字段：
+每次方法调用以 JSON 写入 Elasticsearch（索引默认 `otel-traces`），包含 trace_id、span_id、服务名、操作名、耗时、状态及入参/出参/异常/自定义属性等字段。
 
-| 字段 | 说明 |
-|------|------|
-| `trace_id` / `span_id` / `parent_span_id` | 链路 ID（32 位）/ Span ID（16 位） |
-| `service.name` | 服务名称 |
-| `name` | 操作名称，通常为 `类名.方法名` |
-| `start_time_unix_nano` / `duration` | 开始时间 / 耗时（纳秒） |
-| `status.code` | `OK` 或 `ERROR` |
-| `attributes.request.params` / `attributes.response.params` | 入参 / 出参（JSON） |
-| `attributes.error.message` | 异常信息 |
-| `attributes.custom.<key>` | `TraceContext.put` 添加的自定义信息 |
+完整字段说明、示例文档与索引模板创建命令见[技术文档 §2](../docs/技术文档.md#2-数据模型)。
 
-> SDK 不会自动创建索引，建议提前创建索引模板并指定字段类型（`trace_id`、`span_id` 等为 `keyword`，时间字段为 `long`）。
+> SDK 不会自动创建索引，建议提前创建索引模板。
 
 ## 故障排查
 
-开启 DEBUG 日志：
+见[操作手册 §6 故障排查](../docs/操作手册.md#6-故障排查)。排查日志为 `DEBUG` 级别，开启方式：
 
 ```yaml
 logging:
   level:
     com.github.sunhaipeng.businesstrace: DEBUG
 ```
-
-- **traceId 未传递**：确认使用了 `traceRestTemplate`、两端均引入 SDK
-- **异步线程 traceId 丢失**：确认线程池配置了 `TraceTaskDecorator`
-- **Dubbo 未传递**：确认 Dubbo 3.x、两端均引入 SDK
 
 ## License
 

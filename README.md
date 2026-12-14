@@ -30,15 +30,7 @@ BusinessTrace/
 ## 数据流
 
 ```
-你的业务代码 (@TraceMethod 注解)
-        ↓
-business-trace-sdk (ElasticsearchReporter)
-        ↓ (HTTP POST)
-    Elasticsearch 7.x/8.x
-        ↓ (查询)
-business-trace-platform (可视化)
-        ↓
-   浏览器查看链路数据
+业务代码 @TraceMethod → SDK 采集（AOP 拦截）→ HTTP POST 写入 Elasticsearch → Platform 查询 → 浏览器查看
 ```
 
 ## 快速开始
