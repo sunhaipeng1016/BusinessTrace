@@ -107,11 +107,13 @@ java -jar target/business-trace-platform-0.0.3-SNAPSHOT.jar
 ## 技术栈
 
 - **SDK**: Spring Boot 2.x, AspectJ, Java 1.8+
-- **Platform**: Spring Boot 2.5.15, Thymeleaf, Bootstrap 5, Java 1.8+ (编译目标 Java 9)
+- **Platform**: Spring Boot 2.5.15, Thymeleaf, Bootstrap 5, Java 1.8+ (编译目标 Java 1.8)
 - **存储**: Elasticsearch
 
 ## 文档
 
+- [操作手册](docs/操作手册.md) — 面向使用者：接入、启动、查询与故障排查
+- [技术文档](docs/技术文档.md) — 面向开发者：架构、数据模型、查询逻辑与扩展点
 - [SDK文档](business-trace-sdk/README.md)
 - [Platform文档](business-trace-platform/README.md)
 

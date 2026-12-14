@@ -1,0 +1,293 @@
+/* ============================================================
+   BusinessTrace 平台补充样式（叠加在 Bootstrap 5.3 之上）
+   ============================================================ */
+
+:root {
+  --bt-navy: #0f2c5c;
+  --bt-blue: #1668c7;
+  --bt-cyan: #22c1dc;
+  --bt-bg: #f4f6fb;
+  --bt-border: #e6eaf2;
+  --bt-text: #232d3f;
+  --bt-muted: #7a8699;
+  --bt-card-shadow: 0 1px 2px rgba(16, 42, 82, 0.05), 0 6px 20px rgba(16, 42, 82, 0.07);
+}
+
+body {
+  background: var(--bt-bg);
+  color: var(--bt-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  min-height: 100vh;
+}
+
+/* ---------- 顶部导航 ---------- */
+.app-navbar {
+  background: linear-gradient(90deg, #0f2c5c 0%, #1668c7 55%, #22c1dc 100%);
+  box-shadow: 0 2px 14px rgba(15, 44, 92, 0.24);
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+.app-navbar .brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #fff;
+  padding: 3px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.app-navbar .brand-text {
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.3px;
+  line-height: 1.1;
+}
+.app-navbar .brand-sub {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 500;
+  letter-spacing: 2.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.app-navbar .brand-tag {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.82rem;
+  letter-spacing: 0.5px;
+}
+
+/* ---------- 卡片 ---------- */
+.app-card {
+  border: 1px solid var(--bt-border);
+  border-radius: 14px;
+  box-shadow: var(--bt-card-shadow);
+  background: #fff;
+}
+.app-card .card-header {
+  background: #fff;
+  border-bottom: 1px solid var(--bt-border);
+  padding: 0.9rem 1.25rem;
+}
+.app-card .card-header h5 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--bt-text);
+}
+
+/* ---------- 页面标题 ---------- */
+.page-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--bt-navy);
+  margin-bottom: 0.15rem;
+}
+.page-desc {
+  color: var(--bt-muted);
+  font-size: 0.86rem;
+}
+
+/* ---------- 错误横幅 ---------- */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+.error-banner::before {
+  content: "!";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+/* ---------- 筛选表单 ---------- */
+.app-card .form-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--bt-muted);
+  margin-bottom: 0.3rem;
+}
+.app-card .form-control,
+.app-card .form-select {
+  font-size: 0.9rem;
+  border-color: var(--bt-border);
+}
+.app-card .form-control:focus,
+.app-card .form-select:focus {
+  border-color: var(--bt-blue);
+  box-shadow: 0 0 0 0.2rem rgba(22, 104, 199, 0.12);
+}
+
+/* ---------- 计数徽标 ---------- */
+.count-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: var(--bt-blue);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 表格 ---------- */
+.app-table {
+  margin: 0;
+}
+.app-table thead th {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bt-muted);
+  background: #f8fafc;
+  border-bottom: 1px solid var(--bt-border);
+  white-space: nowrap;
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+.app-table tbody td {
+  font-size: 0.86rem;
+  vertical-align: middle;
+  border-color: #eef1f6;
+}
+.app-table tbody tr:hover {
+  background: #f2f7ff;
+}
+.app-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* 等宽文本 */
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.82em;
+}
+
+/* Trace ID 链接 */
+.trace-id {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--bt-blue);
+  text-decoration: none;
+}
+.trace-id:hover {
+  color: var(--bt-navy);
+  text-decoration: underline;
+}
+
+/* 服务 / 方法名 */
+.service-name {
+  font-weight: 600;
+  color: #2a3b57;
+}
+.method-name {
+  color: #3b4a63;
+}
+
+/* 耗时着色 */
+.dur {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dur-fast { color: #16a34a; }
+.dur-mid  { color: #d97706; }
+.dur-slow { color: #dc2626; }
+
+/* 状态徽标 */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-ok   { background: #dcfce7; color: #15803d; }
+.status-fail { background: #fee2e2; color: #b91c1c; }
+
+/* JSON 块 */
+.json-block {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.78rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  max-height: 6rem;
+  overflow: auto;
+  margin: 0;
+  background: #f8fafc;
+  border: 1px solid #e7ecf3;
+  border-radius: 6px;
+  padding: 0.45rem 0.6rem;
+  color: #334155;
+}
+
+/* 详情页折叠控件 */
+.params-cell summary {
+  cursor: pointer;
+  color: var(--bt-blue);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.parent-cell {
+  color: var(--bt-muted);
+}
+.span-id {
+  font-weight: 600;
+}
+
+/* 详情页调用树 */
+.span-cell {
+  position: relative;
+}
+.tree-child {
+  border-left: 2px solid var(--bt-cyan);
+}
+
+/* 空状态 */
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--bt-muted);
+}
+.empty-state .empty-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 0.9rem;
+  border-radius: 50%;
+  background: #eef2f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

@@ -5,10 +5,12 @@ import java.time.Instant;
 public class Span {
     private String traceId;
     private String spanId;
+    private String parentSpanId;
     private String serviceName;
     private String methodName;
     private Instant startTime;
     private Long durationMs;
+    private String status;
     private String requestParams;
     private String responseParams;
     private String errorMessage;
@@ -27,6 +29,14 @@ public class Span {
 
     public void setSpanId(String spanId) {
         this.spanId = spanId;
+    }
+
+    public String getParentSpanId() {
+        return parentSpanId;
+    }
+
+    public void setParentSpanId(String parentSpanId) {
+        this.parentSpanId = parentSpanId;
     }
 
     public String getServiceName() {
@@ -59,6 +69,14 @@ public class Span {
 
     public void setDurationMs(Long durationMs) {
         this.durationMs = durationMs;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     public String getRequestParams() {

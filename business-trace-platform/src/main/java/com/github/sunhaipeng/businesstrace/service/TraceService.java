@@ -2,18 +2,26 @@ package com.github.sunhaipeng.businesstrace.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.sunhaipeng.businesstrace.exception.TraceSearchException;
 import com.github.sunhaipeng.businesstrace.model.Span;
 import com.github.sunhaipeng.businesstrace.model.TraceSummary;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
 
 @Service
 public class TraceService {
+
+    private static final Logger log = LoggerFactory.getLogger(TraceService.class);
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
@@ -34,125 +42,39 @@ public class TraceService {
                                            Instant startTime, Instant endTime, int limit) {
         
         Map<String, Object> query = buildSearchQuery(serviceName, operationName, minDurationMs, maxDurationMs, startTime, endTime, limit);
-        
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
-        
-        try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
-            return parseTraceSummaries(jsonNode);
-        } catch (Exception e) {
-            System.err.println("Failed to search traces: " + e.getMessage());
-            e.printStackTrace();
-            return Collections.emptyList();
-        }
+        return parseTraceSummaries(readJson(postSearch(query)));
     }
 
     public List<TraceSummary> searchTracesByTraceId(String traceId) {
-        Map<String, Object> query = Map.of(
-            "query", Map.of("term", Map.of("trace_id", traceId)),
-            "size", 1000,
-            "sort", List.of(Map.of("start_time_unix_nano", "desc"))
-        );
+        Map<String, Object> query = new LinkedHashMap<>();
+        query.put("query", Collections.singletonMap("term", Collections.singletonMap("trace_id", traceId)));
+        query.put("size", 1000);
+        query.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "desc")));
         
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
-        
-        try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
-            return parseTraceSummaries(jsonNode);
-        } catch (Exception e) {
-            System.err.println("Failed to search by traceId: " + e.getMessage());
-            e.printStackTrace();
-            return Collections.emptyList();
-        }
+        return parseTraceSummaries(readJson(postSearch(query)));
     }
 
     public List<Span> getTraceById(String traceId) {
         Map<String, Object> query = new LinkedHashMap<>();
-        query.put("query", Map.of("term", Map.of("trace_id", traceId)));
+        query.put("query", Collections.singletonMap("term", Collections.singletonMap("trace_id", traceId)));
         query.put("size", 1000);
-        query.put("sort", List.of(Map.of("start_time_unix_nano", "asc")));
+        query.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "asc")));
         
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
-        
-        try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
-            return parseSpans(jsonNode);
-        } catch (Exception e) {
-            System.err.println("Failed to get trace by id: " + e.getMessage());
-            e.printStackTrace();
-            return Collections.emptyList();
-        }
+        return parseSpans(readJson(postSearch(query)));
     }
 
     public List<String> getServiceNames() {
         Map<String, Object> query = new LinkedHashMap<>();
         query.put("size", 0);
-        query.put("aggs", Map.of(
-            "services", Map.of(
-                "terms", Map.of("field", "service.name.keyword", "size", 100)
-            )
-        ));
-        
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        
-        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
+        Map<String, Object> terms = new LinkedHashMap<>();
+        terms.put("field", "service.name.keyword");
+        terms.put("size", 100);
+        Map<String, Object> servicesAgg = new LinkedHashMap<>();
+        servicesAgg.put("terms", terms);
+        query.put("aggs", Collections.singletonMap("services", servicesAgg));
         
         try {
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                esUri + "/" + traceIndex + "/_search",
-                request,
-                String.class
-            );
-            
-            if (response.getBody() == null) {
-                return Collections.emptyList();
-            }
-            
-            JsonNode jsonNode = objectMapper.readTree(response.getBody());
+            JsonNode jsonNode = readJson(postSearch(query));
             
             List<String> services = new ArrayList<>();
             JsonNode buckets = jsonNode.path("aggregations").path("services").path("buckets");
@@ -163,10 +85,41 @@ public class TraceService {
             }
             
             return services;
-        } catch (Exception e) {
-            System.err.println("Failed to get service names: " + e.getMessage());
-            e.printStackTrace();
+        } catch (TraceSearchException e) {
+            log.warn("Failed to get service names", e);
             return Collections.emptyList();
+        }
+    }
+
+    private String postSearch(Map<String, Object> query) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
+        HttpEntity<Map<String, Object>> request = new HttpEntity<>(query, headers);
+        
+        try {
+            ResponseEntity<String> response = restTemplate.postForEntity(
+                esUri + "/" + traceIndex + "/_search",
+                request,
+                String.class
+            );
+            
+            if (response.getBody() == null) {
+                throw new TraceSearchException("Elasticsearch 返回空响应", null);
+            }
+            return response.getBody();
+        } catch (ResourceAccessException e) {
+            throw new TraceSearchException("无法连接 Elasticsearch: " + e.getMessage(), e);
+        } catch (RestClientException e) {
+            throw new TraceSearchException("查询 Elasticsearch 失败: " + e.getMessage(), e);
+        }
+    }
+
+    private JsonNode readJson(String body) {
+        try {
+            return objectMapper.readTree(body);
+        } catch (IOException e) {
+            throw new TraceSearchException("解析 Elasticsearch 响应失败: " + e.getMessage(), e);
         }
     }
 
@@ -176,97 +129,145 @@ public class TraceService {
         List<Map<String, Object>> mustClauses = new ArrayList<>();
         
         if (serviceName != null && !serviceName.isEmpty()) {
-            mustClauses.add(Map.of("term", Map.of("service.name.keyword", serviceName)));
+            mustClauses.add(Collections.singletonMap("term", Collections.singletonMap("service.name.keyword", serviceName)));
         }
         
         if (operationName != null && !operationName.isEmpty()) {
-            mustClauses.add(Map.of("wildcard", Map.of("name.keyword", "*" + operationName + "*")));
+            mustClauses.add(Collections.singletonMap("wildcard", Collections.singletonMap("name.keyword", "*" + operationName + "*")));
         }
         
         if (minDurationMs != null) {
-            mustClauses.add(Map.of("range", Map.of("duration", Map.of("gte", minDurationMs * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("duration", Collections.singletonMap("gte", minDurationMs * 1000000.0))));
         }
         
         if (maxDurationMs != null) {
-            mustClauses.add(Map.of("range", Map.of("duration", Map.of("lte", maxDurationMs * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("duration", Collections.singletonMap("lte", maxDurationMs * 1000000.0))));
         }
         
         if (startTime != null) {
-            mustClauses.add(Map.of("range", Map.of("start_time_unix_nano", Map.of("gte", startTime.toEpochMilli() * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("start_time_unix_nano", Collections.singletonMap("gte", startTime.toEpochMilli() * 1000000.0))));
         }
         
         if (endTime != null) {
-            mustClauses.add(Map.of("range", Map.of("start_time_unix_nano", Map.of("lte", endTime.toEpochMilli() * 1000000.0))));
+            mustClauses.add(Collections.singletonMap("range", Collections.singletonMap("start_time_unix_nano", Collections.singletonMap("lte", endTime.toEpochMilli() * 1000000.0))));
         }
         
         Map<String, Object> query;
         if (mustClauses.isEmpty()) {
-            query = Map.of("match_all", Map.of());
+            query = Collections.singletonMap("match_all", Collections.emptyMap());
         } else {
-            query = Map.of("bool", Map.of("must", mustClauses));
+            query = Collections.singletonMap("bool", Collections.singletonMap("must", mustClauses));
         }
         
-        return Map.of(
-            "query", query,
-            "size", limit,
-            "sort", List.of(Map.of("start_time_unix_nano", "desc"))
-        );
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("query", query);
+        result.put("size", limit);
+        result.put("sort", Collections.singletonList(Collections.singletonMap("start_time_unix_nano", "desc")));
+        return result;
     }
 
     private List<TraceSummary> parseTraceSummaries(JsonNode response) {
-        Map<String, TraceSummary> traceMap = new LinkedHashMap<>();
-        
+        Map<String, List<JsonNode>> spansByTraceId = new LinkedHashMap<>();
+
         JsonNode hits = response.path("hits").path("hits");
         if (!hits.isArray()) {
             return Collections.emptyList();
         }
-        
+
         for (JsonNode hit : hits) {
             JsonNode source = hit.path("_source");
             if (source.isMissingNode()) {
                 continue;
             }
-            
+
             String traceId = source.path("trace_id").asText();
             if (traceId.isEmpty()) {
                 continue;
             }
-            
-            if (!traceMap.containsKey(traceId)) {
-                TraceSummary summary = new TraceSummary();
-                summary.setTraceId(traceId);
-                summary.setRootServiceName(source.path("service.name").asText());
-                summary.setRootOperationName(source.path("name").asText());
-                
-                long startTimeNano = source.path("start_time_unix_nano").asLong();
-                if (startTimeNano > 0) {
-                    summary.setStartTime(Instant.ofEpochMilli(startTimeNano / 1000000));
-                }
-                
-                long duration = source.path("duration").asLong();
-                if (duration > 0) {
-                    summary.setDurationMs(duration / 1000000);
-                }
-                
-                summary.setStatus(source.path("status.code").asText("OK"));
-                summary.setSpanCount(1);
-                
-                // 获取入参、出参、错误信息
-                JsonNode attributes = source.path("attributes");
-                if (attributes.isObject()) {
-                    summary.setRequestParams(getNestedAttributeValue(attributes, "request.params"));
-                    summary.setResponseParams(getNestedAttributeValue(attributes, "response.params"));
-                    summary.setErrorMessage(getNestedAttributeValue(attributes, "error.message"));
-                }
-                
-                traceMap.put(traceId, summary);
-            } else {
-                TraceSummary existing = traceMap.get(traceId);
-                existing.setSpanCount(existing.getSpanCount() + 1);
+
+            List<JsonNode> spans = spansByTraceId.get(traceId);
+            if (spans == null) {
+                spans = new ArrayList<>();
+                spansByTraceId.put(traceId, spans);
+            }
+            spans.add(source);
+        }
+
+        List<TraceSummary> summaries = new ArrayList<>();
+        for (Map.Entry<String, List<JsonNode>> entry : spansByTraceId.entrySet()) {
+            List<JsonNode> spans = entry.getValue();
+            summaries.add(toTraceSummary(entry.getKey(), selectRootSpan(spans), spans.size()));
+        }
+
+        return summaries;
+    }
+
+    /**
+     * 优先选择没有 parent_span_id 的根 span（多个时取开始时间最早的）；
+     * 没有根 span 时回退到开始时间最早的 span。
+     */
+    private JsonNode selectRootSpan(List<JsonNode> spans) {
+        JsonNode rootSpan = null;
+        JsonNode earliestSpan = null;
+        long rootStart = Long.MAX_VALUE;
+        long earliestStart = Long.MAX_VALUE;
+
+        for (JsonNode span : spans) {
+            long start = span.path("start_time_unix_nano").asLong();
+            if (isRootSpan(span) && start < rootStart) {
+                rootStart = start;
+                rootSpan = span;
+            }
+            if (start < earliestStart) {
+                earliestStart = start;
+                earliestSpan = span;
             }
         }
-        
-        return new ArrayList<>(traceMap.values());
+
+        return rootSpan != null ? rootSpan : earliestSpan;
+    }
+
+    private boolean isRootSpan(JsonNode span) {
+        JsonNode parent = span.get("parent_span_id");
+        if (parent == null || parent.isNull()) {
+            return true;
+        }
+        String parentId = parent.asText();
+        return parentId.isEmpty() || "null".equalsIgnoreCase(parentId);
+    }
+
+    private TraceSummary toTraceSummary(String traceId, JsonNode root, int spanCount) {
+        TraceSummary summary = new TraceSummary();
+        summary.setTraceId(traceId);
+        summary.setRootServiceName(root.path("service.name").asText());
+        summary.setRootOperationName(root.path("name").asText());
+
+        long startTimeNano = root.path("start_time_unix_nano").asLong();
+        if (startTimeNano > 0) {
+            summary.setStartTime(Instant.ofEpochMilli(startTimeNano / 1000000));
+        }
+
+        long duration = root.path("duration").asLong();
+        if (duration > 0) {
+            summary.setDurationMs(duration / 1000000);
+        }
+
+        summary.setStatus(mapStatus(root.path("status.code").asText("OK")));
+        summary.setSpanCount(spanCount);
+
+        // 入参、出参、错误信息均取自根 span
+        JsonNode attributes = root.path("attributes");
+        if (attributes.isObject()) {
+            summary.setRequestParams(getNestedAttributeValue(attributes, "request.params"));
+            summary.setResponseParams(getNestedAttributeValue(attributes, "response.params"));
+            summary.setErrorMessage(getNestedAttributeValue(attributes, "error.message"));
+        }
+
+        return summary;
+    }
+
+    private String mapStatus(String statusCode) {
+        return "OK".equals(statusCode) || "0".equals(statusCode) ? "OK" : "ERROR";
     }
 
     private List<Span> parseSpans(JsonNode response) {
@@ -286,8 +287,13 @@ public class TraceService {
             Span span = new Span();
             span.setTraceId(source.path("trace_id").asText());
             span.setSpanId(source.path("span_id").asText());
+            String parentSpanId = source.path("parent_span_id").asText();
+            if (!parentSpanId.isEmpty() && !"null".equalsIgnoreCase(parentSpanId)) {
+                span.setParentSpanId(parentSpanId);
+            }
             span.setServiceName(source.path("service.name").asText());
             span.setMethodName(source.path("name").asText());
+            span.setStatus(source.path("status.code").asText("OK"));
             
             long startTimeNano = source.path("start_time_unix_nano").asLong();
             if (startTimeNano > 0) {
